@@ -1,0 +1,12 @@
+{
+  "importPath": [
+    "src",
+    "test",
+    "~/Repos/Oberon/posockets/src",
+    "~/Repos/Oberon/poDateTime/src",
+    "~/Repos/Oberon/poDateTime/src/llvm",
+    "~/Repos/Oberon/pounix/src",
+    "~/Repos/Oberon/Peaseblossom/rtl/llvm"
+  ],
+  "arguments": ["-OC", "-clear-library-path"]
+}
