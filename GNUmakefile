@@ -128,11 +128,21 @@ ifneq ($(shell grep -qx 'poc $(POCVERSION)' $(POUNIX_MANIFEST) 2>/dev/null && ec
 $(error no pounix built by poc $(POCVERSION) in $(POUNIX), which the tests need: install it there (make install in pounix's checkout), or give make POUNIX=<dir>)
 endif
 endif
+# -library-path for each directory of $1, in order, each once: PODATETIME,
+# POUNIX and POSOCKETS are all POCLIBDIR unless given, and poc warns that
+# this checkout's library hides the installed one once for each time its
+# directory is given.
+uniq = $(if $1,$(firstword $1) $(call uniq,$(filter-out $(firstword $1),$1)))
+library-path = $(addprefix -library-path ,$(call uniq,$1))
 # Where a program finds polibtls and what it needs: this checkout's
 # library first, so an installed polibtls is never taken in its place.
-LIBPATH := -library-path $(LIBDIR) -library-path $(PODATETIME)
+LIBPATH := $(call library-path,$(LIBDIR) $(PODATETIME))
 # The tests' and halt tests': pounix as well, for Child.
-TESTPATH := $(LIBPATH) -library-path $(POUNIX)
+TESTPATH := $(call library-path,$(LIBDIR) $(PODATETIME) $(POUNIX))
+# The TCP tests': posockets as well.
+TCPTESTPATH := $(call library-path,$(LIBDIR) $(PODATETIME) $(POUNIX) $(POSOCKETS))
+# The examples': posockets, not pounix.
+EXAMPLEPATH := $(call library-path,$(LIBDIR) $(PODATETIME) $(POSOCKETS))
 
 # The modules and their C parts, whichever have one.
 LIBSRC := $(LIBMODS:%=src/%.Mod) $(wildcard $(LIBMODS:%=src/%.c))
@@ -198,13 +208,13 @@ $(BUILD)/Test%: test/Test%.Mod test/Check.Mod test/TestPeers.Mod test/TestPeers.
 
 # A TCP test takes posockets from $(POSOCKETS) as well.
 $(TCPTESTS:%=$(BUILD)/%): $(BUILD)/%: test/%.Mod test/Check.Mod test/TestPeers.Mod test/TestPeers.c test/Child.Mod $(LIBDIR)/$(LIBRARY)-OC.stamp | $(BUILD)
-	$(POC) $(POCFLAGS) $(TESTPATH) -library-path $(POSOCKETS) -import-path test -output-dir $(BUILD) $(TESTLINK) -o $@ $<
+	$(POC) $(POCFLAGS) $(TCPTESTPATH) -import-path test -output-dir $(BUILD) $(TESTLINK) -o $@ $<
 
 # TestGemini runs the Gemini examples.
 $(BUILD)/TestGemini: $(EXAMPLEPROGBINS)
 
 $(EXAMPLEPROGS:%=$(BUILD)/%): $(BUILD)/%: examples/%.Mod $(LIBDIR)/$(LIBRARY)-OC.stamp | $(BUILD)
-	$(POC) $(POCFLAGS) $(LIBPATH) -library-path $(POSOCKETS) -output-dir $(BUILD) -o $@ $<
+	$(POC) $(POCFLAGS) $(EXAMPLEPATH) -output-dir $(BUILD) -o $@ $<
 
 # A halt test may import TestPeers (HaltInfoEarly).
 $(BUILD)/Halt%: test/Halt%.Mod $(LIBDIR)/$(LIBRARY)-OC.stamp | $(BUILD)
